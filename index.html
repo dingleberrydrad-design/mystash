@@ -83,6 +83,7 @@ details details input,details details select{background:var(--card)}
 #big[open] #bigbox{animation:zoomin .3s ease-out}
 @keyframes fadein{from{opacity:0}}
 @keyframes zoomin{from{transform:scale(.6);opacity:0}}
+#bsave,#bload{width:100%;margin-bottom:8px}
 </style>
 </head>
 <body>
@@ -123,6 +124,14 @@ details details input,details details select{background:var(--card)}
 <input type='file' id='ufile' accept='image/*,video/*' hidden>
 <p id='uout' role='status'></p>
 <div class='row' id='urow'></div>
+</details>
+<details>
+<summary>Backup and restore</summary>
+<p>Save everything to one file, or bring it back. Keep the file private.</p>
+<button class='main' id='bsave'>Back up my stash</button>
+<button class='main' id='bload'>Restore from a backup</button>
+<input type='file' id='bfile' hidden>
+<p id='bout' role='status'></p>
 </details>
 <details>
 <summary>Accounts and color</summary>
@@ -234,6 +243,18 @@ async function addFile(f,name,kind){
   await col.add(d);
 }
 
+const GZ='application/gzip;o=';
+const through=async(b,stream,type)=>new Blob([await new Response(b.stream().pipeThrough(stream)).arrayBuffer()],{type});
+const unpack=async b=>b&&b.type.startsWith(GZ)?through(b,new DecompressionStream('gzip'),b.type.slice(GZ.length)):b;
+async function small(b){
+  try{
+    const i=await createImageBitmap(b),c=node('canvas',{}),k=Math.min(1,360/i.width);
+    c.width=Math.max(1,i.width*k);c.height=Math.max(1,i.height*k);
+    c.getContext('2d').drawImage(i,0,0,c.width,c.height);
+    return c.toDataURL('image/jpeg',.6);
+  }catch{return ''}
+}
+
 function empty(){
   const f=list.dataset.show;
   $('empty').hidden=!ready||[...list.children].some(e=>!e.hidden&&(f==='all'||e.classList.contains(f)));
@@ -251,7 +272,7 @@ async function saveFile(d){
   say('Preparing your file…');
   try{
     let data;
-    if(d.local)data=await store('readonly',o=>o.get(d.local));
+    if(d.local)data=await unpack(await store('readonly',o=>o.get(d.local)));
     else{const res=await fetch(d.remote||'/_blob/'+d.asset);if(res.ok)data=await res.blob()}
     if(!data)throw new Error('the file isn’t on this phone');
     const ext={'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/webp':'webp','video/mp4':'mp4','video/webm':'webm'}[data.type]||(d.kind==='video'?'mp4':'jpg');
@@ -268,6 +289,18 @@ function card(id,d){
   let who='';
   const el=node('article',{className:d.kind});
   const show=async(m,frag='')=>{
+    if(d.packed){
+      if(d.thumb)m[m.tagName==='IMG'?'src':'poster']=d.thumb;
+      const open=btn('Open',async()=>{
+        open.disabled=true;open.textContent='Unpacking…';
+        try{
+          const b=await unpack(await store('readonly',o=>o.get(d.local)));
+          m.src=URL.createObjectURL(b);open.remove();
+        }catch{open.textContent='Couldn’t open'}
+      });
+      if(m.tagName==='IMG')m.onclick=()=>open.isConnected?open.click():el.classList.toggle('wide');
+      return;
+    }
     const url=d.remote||(d.asset?'/_blob/'+d.asset:await store('readonly',o=>o.get(d.local)).then(b=>b&&URL.createObjectURL(b),()=>''));
     if(url)m.src=url+frag;else el.prepend(node('p',{textContent:d.name+' is only on the phone that added it.'}));
   };
@@ -569,6 +602,50 @@ $('key').onchange=()=>{try{localStorage.fbKey=$('key').value.trim()}catch{}};
 $('safe').onchange=e=>{
   if(!e.target.checked&&!confirm('Show adult content? Continue only if you are 18 or older.'))e.target.checked=true;
   $('found').textContent='';$('more').hidden=true;
+};
+
+$('bsave').onclick=async()=>{
+  const out=$('bout');out.textContent='Making your backup…';
+  try{
+    const docs=await store('readonly',o=>o.get('docs'))||{},files=[],parts=[];
+    let missing=0;
+    for(const d of Object.values(docs)){
+      if(!d.local)continue;
+      const b=await store('readonly',o=>o.get(d.local));
+      if(!b){missing++;continue}
+      if(d.kind==='image'&&!d.thumb)d.thumb=await small(b);
+      const z=b.type.startsWith(GZ)?b:await through(b,new CompressionStream('gzip'),GZ+b.type);
+      files.push({key:d.local,size:z.size,type:z.type});parts.push(z);
+    }
+    const head=new Blob([JSON.stringify({app:'my-stash',docs,files})]);
+    const data=new Blob([new Uint32Array([head.size]),head,...parts]);
+    await downloads.save({filename:'my-stash-'+new Date().toLocaleDateString('en-CA')+'.stash',data});
+    out.textContent='Backup made ('+mb(data.size)+'). Check your Downloads folder.'+(missing?' '+missing+' missing file(s) were left out.':'');
+  }catch(e){out.textContent='Couldn’t back up: '+e.message}
+};
+$('bload').onclick=()=>$('bfile').click();
+$('bfile').onchange=async()=>{
+  const file=$('bfile').files[0],out=$('bout');
+  $('bfile').value='';
+  if(!file)return;
+  out.textContent='Restoring…';
+  try{
+    const size=new Uint32Array(await file.slice(0,4).arrayBuffer())[0];
+    let info;
+    try{info=JSON.parse(await file.slice(4,4+size).text())}catch{}
+    if(info?.app!=='my-stash')throw new Error('that isn’t a My Stash backup');
+    let at=4+size;
+    if(info.files.reduce((n,f)=>n+f.size,at)!==file.size)throw new Error('the backup file is incomplete');
+    for(const f of info.files){
+      await store('readwrite',o=>o.put(file.slice(at,at+f.size,f.type),f.key));
+      at+=f.size;
+    }
+    const zipped=new Set(info.files.filter(f=>f.type.startsWith(GZ)).map(f=>f.key));
+    for(const d of Object.values(info.docs))d.packed=zipped.has(d.local);
+    const old=await store('readonly',o=>o.get('docs'))||{};
+    await store('readwrite',o=>o.put({...old,...info.docs},'docs'));
+    location.reload();
+  }catch(e){out.textContent='Couldn’t restore: '+e.message}
 };
 
 document.querySelector('nav').onclick=e=>{
