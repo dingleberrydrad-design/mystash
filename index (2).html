@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My Stash</title>
+<meta name="mobile-web-app-capable" content="yes">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef0f8;--card:#fff;--ink:#181b2e;--mut:#5b6078;--acc:#4436d9;--on:#fff;--pop:#ffc43d;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111327;--card:#1c1f3d;--ink:#eef0fa;--mut:#a7abc6;--acc:#9d95ff;--on:#111327;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#111327;--card:#1c1f3d;--ink:#eef0fa;--mut:#a7abc6;--acc:#9d95ff;--on:#111327;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Figtree,system-ui,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+main{max-width:560px;margin:auto;padding:20px 16px 96px}
+header{background:var(--acc);color:var(--on);border-radius:20px;padding:20px;margin-bottom:12px}
+h1{font-size:2.2rem;font-weight:800;margin:0}
+header p{margin:0}
+#q{width:100%;margin:4px 0 10px}
+form{display:grid;gap:8px}
+input,button{font:inherit;border:0;border-radius:12px;padding:13px 14px;min-width:0}
+input{background:var(--card);color:var(--ink)}
+button{cursor:pointer;font-weight:600}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--pop);outline-offset:2px}
+.main{background:var(--acc);color:var(--on)}
+.alt{width:100%;margin-top:8px;background:var(--pop);color:#181b2e}
+#empty{color:var(--mut)}
+#msg{position:fixed;left:16px;right:16px;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:5;max-width:528px;margin:auto;padding:11px 14px;border-radius:12px;background:var(--ink);color:var(--bg);overflow-wrap:anywhere}
+#msg:empty{display:none}
+#list{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:dense;align-items:start;gap:10px}
+article{background:var(--card);border-radius:14px;overflow:hidden;min-width:0}
+.link,.wide,.video{grid-column:1/-1}
+.link{border-left:6px solid var(--acc)}
+img,video{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#000}
+video{aspect-ratio:16/9;object-fit:contain}
+.wide img{aspect-ratio:auto}
+a{display:block;padding:12px 14px 0;color:inherit;text-decoration:none}
+strong{display:block;font-size:1.25rem;font-weight:800}
+a span{display:block;color:var(--mut);overflow-wrap:anywhere}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:6px}
+.row button{background:none;color:var(--ink);padding:8px;font-size:.9rem}
+.row .del{color:var(--mut);margin-left:auto}
+.res{font-weight:800;font-size:.85rem;padding:0 8px}
+#list[data-show="link"] article:not(.link),#list[data-show="image"] article:not(.image),#list[data-show="video"] article:not(.video){display:none}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:4px;padding:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px));background:var(--card)}
+nav button{flex:1;max-width:130px;background:none;color:var(--mut)}
+nav button[aria-pressed="true"]{background:var(--acc);color:var(--on)}
+details{background:var(--card);border-radius:14px;padding:12px 14px;margin-top:8px}
+summary{font-weight:600;cursor:pointer}
+select{font:inherit;width:100%;padding:12px;margin-bottom:8px;border:0;border-radius:12px;background:var(--bg);color:var(--ink)}
+#zpick{width:100%}
+#accts{display:flex;gap:6px;overflow-x:auto;margin-top:10px}
+#accts button{background:#0003;color:var(--on);padding:6px 14px;white-space:nowrap}
+#accts .on{background:var(--on);color:var(--acc)}
+details input,details form{margin-bottom:8px}
+details input{background:var(--bg)}
+#color{width:60px;height:40px;padding:2px;vertical-align:middle}
+main{touch-action:pan-y pinch-zoom;overflow-x:clip}
+#pane{min-height:40vh}
+#fq{width:100%}
+.go{margin:0 6px 6px 0;display:inline-block;background:var(--acc);color:var(--on);padding:11px 16px;border-radius:12px;font-weight:600}
+html,body{touch-action:pan-y pinch-zoom;overscroll-behavior-x:none}
+details details{background:var(--bg)}
+details details input,details details select{background:var(--card)}
+#wheel{display:block;width:220px;height:220px;margin:8px auto;border-radius:50%;touch-action:none}
+#bright,#hex,#upick{width:100%}
+#bright{padding:0}
+#found{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+#found figure{margin:0}
+#found a{padding:0}
+#found video{aspect-ratio:1;object-fit:cover}
+#found button,#more{width:100%}
+#safe{width:auto;margin-right:8px}
+#big{width:100%;height:100%;max-width:100%;max-height:100%;margin:0;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);border:0;background:#000}
+#big[open]{display:flex;flex-direction:column}
+#bigbox{flex:1;min-height:0;display:flex}
+#bigbox img,#bigbox video{width:100%;height:100%;aspect-ratio:auto;object-fit:contain}
+#close{margin:8px;background:#fff;color:#000}
+</style>
+</head>
+<body>
+<main>
+<header><h1>My Stash</h1><p id="count">Your links, photos and videos</p><div id="accts"></div></header>
+<details id="tools"><summary>＋ Add and tools</summary>
+<form id="f">
+<input id="url" placeholder="Paste a link (X, Reddit…)" aria-label="Link" autocomplete="off" disabled>
+<input id="note" placeholder="Note (optional)" aria-label="Note" autocomplete="off" disabled>
+<button class="main" id="save" disabled>Save link</button>
+</form>
+<button class="alt" id="pick" disabled>Add photos or videos</button>
+<input type="file" id="file" accept="image/*,video/*" multiple hidden>
+<details>
+<summary>Compress or cut a video</summary>
+<p>Keeps the same resolution. Some detail is lost, and smaller files lose more.</p>
+<select id='level' aria-label='Compression level'>
+<option value='best'>Best quality (a bit smaller)</option>
+<option value='small'>Much smaller</option>
+<option value='fit'>Fit in the app (under 32 MB)</option>
+</select>
+<select id='part' aria-label='Cut into parts'>
+<option value='0'>Don’t cut</option>
+<option value='30'>Cut into 30-second parts</option>
+<option value='60'>Cut into 1-minute parts</option>
+<option value='300'>Cut into 5-minute parts</option>
+</select>
+<button class='main' id='zpick'>Choose a video</button>
+<input type='file' id='zfile' accept='video/*' hidden>
+<p id='zout' role='status'></p>
+<div id='zrow'></div>
+</details>
+<details>
+<summary>Upscale a photo or video</summary>
+<p>Makes it bigger and sharper. It can’t bring back detail that isn’t there.</p>
+<select id='times' aria-label='Upscale size'><option value='2'>2× bigger</option><option value='4'>4× bigger</option></select>
+<button class='main' id='upick'>Choose a photo or video</button>
+<input type='file' id='ufile' accept='image/*,video/*' hidden>
+<p id='uout' role='status'></p>
+<div class='row' id='urow'></div>
+</details>
+<details>
+<summary>Accounts and color</summary>
+<form id='af'><input id='aname' placeholder='New account name' aria-label='New account name' maxlength='30'><button class='main'>Create account</button></form>
+<canvas id='wheel' width='220' height='220' aria-label='Color wheel'></canvas>
+<input type='range' id='bright' min='10' max='100' value='85' aria-label='Brightness'>
+<input id='hex' maxlength='7' placeholder='#4436d9' aria-label='Color code'>
+</details>
+<details>
+<summary>Search Furbooru and Reddit</summary>
+<form id='ff'>
+<input id='fq' placeholder='Tags, like fox, forest' aria-label='Search tags or words'>
+<label><input type='checkbox' id='safe' checked>Safe results only</label>
+<input id='key' type='password' placeholder='Your Furbooru API key (for explicit)' aria-label='Furbooru API key' autocomplete='off'>
+<button class='main'>Search Furbooru here</button>
+</form>
+<p id='fout' role='status'></p>
+<div id='found'></div>
+<button class='main' id='more' hidden>Show more</button>
+<p>Or open the search on the site:</p>
+<a id='rgo' class='go' target='_blank' rel='noopener' href='https://www.reddit.com/search/'>Reddit</a>
+<a id='fgo' class='go' target='_blank' rel='noopener' href='https://furbooru.org/search?q=safe'>Furbooru</a>
+</details>
+</details>
+<p id="msg" role="status">Loading your stash…</p>
+<input id="q" type="search" placeholder="Search your stash" aria-label="Search your stash">
+<div id="pane">
+<div id="list" data-show="all"></div>
+<p id="empty" hidden></p>
+</div>
+</main>
+<svg width='0' height='0' style='position:absolute' aria-hidden='true'><filter id='sharp' color-interpolation-filters='sRGB'><feConvolveMatrix order='3' preserveAlpha='true' kernelMatrix='0 -.35 0 -.35 2.4 -.35 0 -.35 0'/></filter></svg>
+<dialog id='big'><div id='bigbox'></div><button id='close'>Close</button></dialog>
+<nav>
+<button data-f="all" aria-pressed="true">All</button>
+<button data-f="link" aria-pressed="false">Links</button>
+<button data-f="image" aria-pressed="false">Photos</button>
+<button data-f="video" aria-pressed="false">Videos</button>
+</nav>
+<script>
+// Keeps everything in this browser, so the app runs on any web host.
+window.claude={use:async n=>{
+  if(n==='user')return{id:async()=>'me'};
+  if(n==='downloads')return{save:async({filename,data})=>{
+    const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+  }};
+  if(n!=='db')return null;
+  navigator.storage?.persist?.();
+  const docs=await store('readonly',o=>o.get('docs'))||{};
+  let listen;
+  const emit=()=>listen?.({metadata:{fromCache:false},docs:Object.entries(docs).sort((a,b)=>b[1].created-a[1].created).map(([id,d])=>({id,data:()=>d}))});
+  const commit=async()=>{await store('readwrite',o=>o.put(docs,'docs'));emit()};
+  const col={orderBy:()=>col,limit:()=>col,onSnapshot:f=>{listen=f;emit()},
+    add:async d=>{docs[crypto.randomUUID()]=d;await commit()},
+    doc:id=>({set:async d=>{docs[id]=d;await commit()},delete:async()=>{delete docs[id];await commit()}})};
+  return{collection:()=>col};
+}};
+</script>
+<script>
+const $=i=>document.getElementById(i),list=$('list'),els=new Map();
+let col,assets,downloads,timer,ready=false,all=[],prof={},names={},cur='main',acct='main',idb;
+try{acct=localStorage.acct||'main'}catch{}
+const say=t=>{clearTimeout(timer);$('msg').textContent=t;if(/^(Link|Saved|Deleted)/.test(t))timer=setTimeout(()=>say(''),3000)};
+$('msg').onclick=()=>say('');
+const node=(tag,props)=>Object.assign(document.createElement(tag),props);
+
+const store=async(mode,fn)=>{
+  idb??=new Promise((ok,no)=>{const q=indexedDB.open('stash',1);q.onupgradeneeded=()=>q.result.createObjectStore('f');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)});
+  const t=(await idb).transaction('f',mode),q=fn(t.objectStore('f'));
+  return new Promise((ok,no)=>{t.oncomplete=()=>ok(q.result);t.onabort=t.onerror=()=>no(t.error||new Error('phone storage is full'))});
+};
+
+function thumb(blob){
+  return new Promise(done=>{
+    const v=node('video',{muted:true,playsInline:true,preload:'auto'}),url=URL.createObjectURL(blob);
+    const end=x=>{clearTimeout(wait);URL.revokeObjectURL(url);done(x)};
+    const wait=setTimeout(()=>end(''),8000);
+    v.onloadeddata=()=>v.currentTime=Math.min(1,v.duration/2)||.1;
+    v.onseeked=()=>{
+      const c=node('canvas',{}),k=Math.min(1,360/v.videoWidth);
+      c.width=v.videoWidth*k;c.height=v.videoHeight*k;
+      c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+      end(c.toDataURL('image/jpeg',.6));
+    };
+    v.onerror=()=>end('');
+    v.src=url;
+  });
+}
+
+function paint(c){
+  const st=document.documentElement.style;
+  if(!c){st.removeProperty('--acc');st.removeProperty('--on');return}
+  const n=parseInt(c.slice(1),16);
+  st.setProperty('--acc',c);
+  st.setProperty('--on',(n>>16)*.3+((n>>8)&255)*.6+(n&255)*.1>150?'#111':'#fff');
+}
+
+function swap(id){acct=id;try{localStorage.acct=id}catch{}render(all)}
+
+async function addFile(f,name,kind){
+  const d={kind,name,created:Date.now(),acct:cur};
+  if(kind==='video')d.thumb=await thumb(f);
+  if(f.size>32*1048576||!assets){
+    d.local=crypto.randomUUID();
+    await store('readwrite',o=>o.put(f,d.local));
+    navigator.storage?.persist?.();
+  }else d.asset=(await assets.upload(f)).id;
+  await col.add(d);
+}
+
+function empty(){
+  const f=list.dataset.show;
+  $('empty').hidden=!ready||[...list.children].some(e=>!e.hidden&&(f==='all'||e.classList.contains(f)));
+  $('empty').textContent=$('q').value?'Nothing matches that search.':{all:'Nothing saved yet. Open “Add and tools” to start.',link:'No links yet. In X, tap Share, then Copy link.',image:'No photos yet. Tap “Add photos or videos”.',video:'No videos yet. Tap “Add photos or videos”.'}[f];
+}
+
+function find(){
+  const q=$('q').value.trim().toLowerCase();
+  for(const el of list.children)el.hidden=!!q&&!el.dataset.s.includes(q);
+  empty();
+}
+$('q').oninput=find;
+
+async function saveFile(d){
+  say('Preparing your file…');
+  try{
+    let data;
+    if(d.local)data=await store('readonly',o=>o.get(d.local));
+    else{const res=await fetch(d.remote||'/_blob/'+d.asset);if(res.ok)data=await res.blob()}
+    if(!data)throw new Error('the file isn’t on this phone');
+    const ext={'image/jpeg':'jpg','image/png':'png','image/gif':'gif','image/webp':'webp','video/mp4':'mp4','video/webm':'webm'}[data.type]||(d.kind==='video'?'mp4':'jpg');
+    await downloads.save({filename:String(d.name||'stash').replace(/\.[^.]*$/,'')+'.'+ext,data});
+    say('Saved to your phone.');
+  }catch(e){
+    say(e.code==='declined'?'':e.code==='host_unavailable'?'This app can’t save files. Open the page in Chrome and try again.':'Couldn’t save: '+e.message);
+  }
+}
+
+function card(id,d){
+  const row=node('div',{className:'row'});
+  const btn=(textContent,onclick,className='')=>row.appendChild(node('button',{textContent,onclick,className}));
+  let who='';
+  const el=node('article',{className:d.kind});
+  const show=async(m,frag='')=>{
+    const url=d.remote||(d.asset?'/_blob/'+d.asset:await store('readonly',o=>o.get(d.local)).then(b=>b&&URL.createObjectURL(b),()=>''));
+    if(url)m.src=url+frag;else el.prepend(node('p',{textContent:d.name+' is only on the phone that added it.'}));
+  };
+  if(d.kind==='link'){
+    const url=String(d.url);
+    who=url;
+    try{const u=new URL(url),h=u.pathname.split('/')[1];who=/(^|\.)(x|twitter)\.com$/i.test(u.hostname)&&h&&h!=='i'?'@'+h:u.hostname}catch{}
+    const sub=url.match(/^https:\/\/(?:[a-z]+\.)?reddit\.com\/(r\/\w+)/i);if(sub)who=sub[1];
+    const fb=url.match(/^https:\/\/(?:www\.)?furbooru\.org\/(?:images\/)?(\d+)/i);if(fb)who='Furbooru #'+fb[1];
+    const a=node('a',{target:'_blank',rel:'noopener'});
+    if(url.startsWith('https://'))a.href=url;
+    a.append(node('strong',{textContent:who}),node('span',{textContent:d.note||url}));
+    el.append(a);
+    btn('Copy link',async()=>{try{await navigator.clipboard.writeText(url);say('Link copied.')}catch{say('Couldn’t copy. Press and hold the link instead.')}});
+  }else if(d.kind==='video'){
+    const v=node('video',{controls:true,playsInline:true,preload:'metadata'});
+    if(d.thumb)v.poster=d.thumb;
+    show(v,d.thumb?'':'#t=0.5');
+    const res=row.appendChild(node('span',{className:'res'}));
+    v.onloadedmetadata=()=>{const p=Math.min(v.videoWidth,v.videoHeight);if(p)res.textContent=p+'p'};
+    el.append(v);
+  }else{
+    const img=node('img',{alt:d.name||'Saved photo',loading:'lazy',onclick:()=>el.classList.toggle('wide')});
+    el.append(img);show(img);
+  }
+  if(d.kind!=='link'&&downloads)btn('Save to phone',()=>saveFile(d));
+  const del=btn('Delete',null,'del');
+  el.dataset.s=[who,d.url,d.note,d.name].join(' ').toLowerCase();
+  del.onclick=async()=>{
+    if(del.textContent==='Delete'){del.textContent='Tap again to delete';setTimeout(()=>del.textContent='Delete',3000);return}
+    try{await col.doc(id).delete();if(d.asset&&assets)await assets.delete(d.asset);if(d.local)await store('readwrite',o=>o.delete(d.local));say('Deleted.')}
+    catch(e){say('Couldn’t delete: '+e.message)}
+  };
+  el.append(row);
+  return el;
+}
+
+function render(snap){
+  all=snap;prof={};names={main:'Main'};
+  for(const x of snap){const v=x.data();if(v.kind==='profile'){prof[x.id]=v;names[x.id]=v.name}}
+  cur=names[acct]?acct:'main';
+  $('accts').replaceChildren(...Object.entries(names).map(([id,n])=>node('button',{textContent:n,className:id===cur?'on':'',onclick:()=>swap(id)})));
+  paint(prof[cur]?.color);
+  showColor(prof[cur]?.color);
+  const docs=snap.filter(x=>{const v=x.data();return v.kind!=='profile'&&(v.acct||'main')===cur});
+  const keep=new Set(docs.map(d=>d.id));
+  for(const [id,el] of els)if(!keep.has(id)){el.remove();els.delete(id)}
+  docs.forEach((s,i)=>{
+    let el=els.get(s.id);
+    if(!el){el=card(s.id,s.data());els.set(s.id,el)}
+    if(list.children[i]!==el)list.insertBefore(el,list.children[i]||null);
+  });
+  $('count').textContent=docs.length?docs.length+' saved':'Your links, photos and videos';
+  find();
+}
+
+$('f').onsubmit=async e=>{
+  e.preventDefault();
+  const found=$('url').value.match(/(?:https?:\/\/|\b(?:(?:www|mobile)\.)?(?:x|twitter)\.com\/)\S+/gi);
+  if(!found)return say('That isn’t a link. In X, tap Share, then Copy link.');
+  $('save').disabled=true;
+  try{
+    for(const m of found)await col.add({kind:'link',url:'https://'+m.replace(/^https?:\/\//i,''),note:$('note').value.trim(),acct:cur,created:Date.now()});
+    $('f').reset();say('Link saved.');
+  }catch(err){say('Couldn’t save the link: '+err.message)}
+  $('save').disabled=false;
+};
+
+$('pick').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+  const files=[...$('file').files],bad=[];
+  $('pick').disabled=true;
+  for(const [i,f] of files.entries()){
+    const kind=f.type.split('/')[0];
+    if(kind!=='image'&&kind!=='video'){bad.push(f.name+' (not a photo or video)');continue}
+    say('Adding '+(i+1)+' of '+files.length+'…');
+    try{await addFile(f,f.name,kind)}
+    catch(e){bad.push(f.name+' ('+e.message+')')}
+  }
+  $('file').value='';
+  $('pick').disabled=false;
+  say(bad.length?'Couldn’t save: '+bad.join(', '):'Saved.');
+};
+
+const mb=n=>(n/1048576).toFixed(1)+' MB';
+$('zpick').onclick=()=>$('zfile').click();
+$('zfile').onchange=async()=>{
+  const file=$('zfile').files[0],out=$('zout'),box=$('zrow');
+  $('zfile').value='';
+  if(!file)return;
+  box.textContent='';
+  if(!window.VideoEncoder)return out.textContent='This browser can’t compress video. Open the page in Chrome.';
+  $('zpick').disabled=true;
+  out.textContent='Getting ready…';
+  try{
+    const M=await import('https://cdn.jsdelivr.net/npm/mediabunny@1.52.1/dist/bundles/mediabunny.min.mjs');
+    const open=()=>new M.Input({formats:M.ALL_FORMATS,source:new M.BlobSource(file)});
+    const first=open(),secs=await first.computeDuration(),t=await first.getPrimaryVideoTrack();
+    const w=t.getDisplayWidth?await t.getDisplayWidth():t.displayWidth;
+    const h=t.getDisplayHeight?await t.getDisplayHeight():t.displayHeight;
+    const len=+$('part').value||secs,n=Math.max(1,Math.ceil(secs/len-.05)),level=$('level').value;
+    const src=file.size*8/secs;
+    const rate=level==='best'?Math.min(src*.65,w*h*5):level==='small'?Math.min(src*.35,w*h*2.5):Math.min(src*.9,30*1048576*8/Math.min(len*1.05,secs)-192000);
+    if(rate<100000)throw new Error('it’s too long to get under 32 MB. Cut it into parts');
+    for(let i=0;i<n;i++){
+      const label=n>1?'Part '+(i+1)+' of '+n:'Video';
+      const output=new M.Output({format:new M.Mp4OutputFormat(),target:new M.BufferTarget()});
+      const job=await M.Conversion.init({input:open(),output,video:{codec:'avc',bitrate:Math.round(rate),forceTranscode:true},...(n>1&&{trim:{start:i*len,end:i<n-1?(i+1)*len:secs}})});
+      if(!job.isValid||job.discardedTracks.some(d=>d.track.type!=='subtitle'))throw new Error('this phone can’t convert this format');
+      let last=Date.now();
+      job.onProgress=q=>{last=Date.now();out.textContent=label+': '+Math.round(q*100)+'%. Keep this screen open.'};
+      const dog=setInterval(()=>{if(Date.now()-last>45000)job.cancel()},5000);
+      try{await job.execute()}finally{clearInterval(dog)}
+      if(!output.target.buffer)throw new Error('it stalled. Keep the screen open and try again');
+      const data=new Blob([output.target.buffer],{type:'video/mp4'});
+      const filename=file.name.replace(/\.[^.]*$/,'')+(n>1?'-part'+(i+1):'-small')+'.mp4';
+      const row=box.appendChild(node('div',{className:'row'}));
+      row.append(node('span',{className:'res',textContent:label+' · '+mb(data.size)}));
+      const add=(textContent,onclick)=>row.appendChild(node('button',{textContent,onclick}));
+      if(downloads)add('Save to phone',()=>downloads.save({filename,data}).then(()=>say('Saved to your phone.'),e=>say(e.code==='declined'?'':'Couldn’t save: '+e.message)));
+      if(col)add('Add to stash',async e=>{
+        const btn=e.target;btn.disabled=true;say('Adding…');
+        try{await addFile(data,filename,'video');say('Saved.')}
+        catch(err){btn.disabled=false;say('Couldn’t save: '+err.message)}
+      });
+    }
+    out.textContent='Done. The original was '+mb(file.size)+' at '+Math.min(w,h)+'p.';
+  }catch(e){out.textContent='Couldn’t compress: '+e.message}
+  finally{$('zpick').disabled=false}
+};
+
+let x0=null,y0;
+addEventListener('touchstart',e=>{
+  const {clientX:x,clientY:y}=e.touches[0],v=e.target.closest('video');
+  x0=e.target.closest('dialog,#tools,input,select,nav,#accts')||(v&&y>v.getBoundingClientRect().bottom-60)?null:x;y0=y;
+},{passive:true});
+const drag=x=>$('pane').style.transform=x?'translateX('+x+'px)':'';
+addEventListener('touchmove',e=>{
+  if(x0===null)return;
+  const dx=e.touches[0].clientX-x0,dy=e.touches[0].clientY-y0;
+  drag(Math.abs(dx)>20&&Math.abs(dx)>2*Math.abs(dy)?dx:0);
+},{passive:true});
+addEventListener('touchcancel',()=>{x0=null;drag(0)});
+addEventListener('touchend',e=>{
+  const moved=$('pane').style.transform;
+  drag(0);
+  if(moved)$('pane').animate([{transform:moved},{transform:'none'}],180);
+  if(x0===null)return;
+  const dx=e.changedTouches[0].clientX-x0,dy=e.changedTouches[0].clientY-y0;
+  if(Math.abs(dx)<60||Math.abs(dx)<2*Math.abs(dy))return;
+  const tabs=[...document.querySelectorAll('nav button')];
+  tabs[tabs.findIndex(t=>t.getAttribute('aria-pressed')==='true')+(dx<0?1:-1)]?.click();
+});
+$('af').onsubmit=async e=>{
+  e.preventDefault();
+  const name=$('aname').value.trim(),id='a'+Date.now();
+  if(!name||!col)return;
+  try{await col.doc(id).set({kind:'profile',name,created:Date.now()});swap(id);$('af').reset();say('Saved.')}
+  catch(err){say('Couldn’t create it: '+err.message)}
+};
+const wheel=$('wheel'),wx=wheel.getContext('2d');
+let hue=245,sat=.7;
+const cone=wx.createConicGradient(0,110,110);
+for(let i=0;i<=6;i++)cone.addColorStop(i/6,'hsl('+i*60+',100%,50%)');
+const fade=wx.createRadialGradient(110,110,0,110,110,110);
+fade.addColorStop(0,'#fff');fade.addColorStop(1,'rgba(255,255,255,0)');
+for(const f of [cone,fade]){wx.fillStyle=f;wx.fillRect(0,0,220,220)}
+const hsv=(h,s,v)=>'#'+[5,3,1].map(n=>{const k=(n+h/60)%6;return Math.round(255*v*(1-s*Math.max(0,Math.min(k,4-k,1)))).toString(16).padStart(2,'0')}).join('');
+function showColor(c){
+  $('hex').value=c||'';
+  if(!c)return;
+  const [r,g,b]=[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255),v=Math.max(r,g,b),d=v-Math.min(r,g,b);
+  sat=v?d/v:0;
+  hue=d?60*(v===r?((g-b)/d+6)%6:v===g?(b-r)/d+2:(r-g)/d+4):0;
+  $('bright').value=v*100;
+}
+const setColor=c=>{paint(c);$('hex').value=c};
+const fromWheel=()=>setColor(hsv(hue,sat,$('bright').value/100));
+const saveColor=()=>col?.doc(cur).set({kind:'profile',name:names[cur],color:$('hex').value,created:prof[cur]?.created||0});
+const pick=e=>{
+  const q=wheel.getBoundingClientRect(),x=(e.clientX-q.left)/q.width*2-1,y=(e.clientY-q.top)/q.height*2-1;
+  hue=(Math.atan2(y,x)*180/Math.PI+360)%360;sat=Math.min(1,Math.hypot(x,y));fromWheel();
+};
+wheel.onpointerdown=e=>{wheel.setPointerCapture(e.pointerId);pick(e)};
+wheel.onpointermove=e=>{if(e.buttons)pick(e)};
+wheel.onpointerup=saveColor;
+$('bright').oninput=fromWheel;
+$('bright').onchange=saveColor;
+$('hex').onchange=()=>{
+  const v=$('hex').value.trim().replace(/^#?/,'#');
+  if(!/^#[0-9a-f]{6}$/i.test(v))return say('Type a color code like #ff8800.');
+  showColor(v);setColor(v);saveColor();
+};
+$('fq').oninput=()=>{const q=encodeURIComponent($('fq').value.trim());$('rgo').href='https://www.reddit.com/search/?q='+q;$('fgo').href='https://furbooru.org/search?q='+(q||'safe')};
+
+$('upick').onclick=()=>$('ufile').click();
+$('ufile').onchange=async()=>{
+  const file=$('ufile').files[0],out=$('uout'),row=$('urow');
+  $('ufile').value='';
+  if(!file)return;
+  row.textContent='';out.textContent='Upscaling…';$('upick').disabled=true;
+  try{
+    const times=+$('times').value,video=file.type.startsWith('video'),c=node('canvas',{}),x=c.getContext('2d');
+    const size=(w,h,k)=>{c.width=Math.round(w*k/2)*2;c.height=Math.round(h*k/2)*2};
+    const draw=to=>{x.imageSmoothingQuality='high';x.filter='url(#sharp)';to(c.width,c.height)};
+    let data,w,h;
+    if(video){
+      if(!window.VideoEncoder)throw new Error('open the page in Chrome');
+      const M=await import('https://cdn.jsdelivr.net/npm/mediabunny@1.52.1/dist/bundles/mediabunny.min.mjs');
+      const input=new M.Input({formats:M.ALL_FORMATS,source:new M.BlobSource(file)});
+      const t=await input.getPrimaryVideoTrack();
+      w=t.getDisplayWidth?await t.getDisplayWidth():t.displayWidth;
+      h=t.getDisplayHeight?await t.getDisplayHeight():t.displayHeight;
+      size(w,h,Math.min(times,3840/Math.max(w,h)));
+      if(c.width<=w)throw new Error('it’s already 4K or bigger');
+      const output=new M.Output({format:new M.Mp4OutputFormat(),target:new M.BufferTarget()});
+      const job=await M.Conversion.init({input,output,video:{codec:'avc',bitrate:c.width*c.height*4,forceTranscode:true,processedWidth:c.width,processedHeight:c.height,
+        process:frame=>{draw((W,H)=>frame.draw(x,0,0,W,H));return c}}});
+      if(!job.isValid||job.discardedTracks.some(d=>d.track.type!=='subtitle'))throw new Error('this phone can’t convert this format');
+      job.onProgress=q=>out.textContent='Upscaling… '+Math.round(q*100)+'%. Keep this screen open.';
+      await job.execute();
+      data=new Blob([output.target.buffer],{type:'video/mp4'});
+    }else{
+      const img=await createImageBitmap(file);
+      w=img.width;h=img.height;
+      const k=Math.min(times,Math.sqrt(32e6/(w*h)));
+      if(k<=1)throw new Error('it’s already very large');
+      size(w,h,k);
+      draw((W,H)=>x.drawImage(img,0,0,W,H));
+      data=await new Promise(done=>c.toBlob(done,file.type==='image/png'?'image/png':'image/jpeg',.95));
+    }
+    if(!data)throw new Error('it’s too big for this phone');
+    out.textContent=w+'×'+h+' → '+c.width+'×'+c.height+', '+mb(data.size);
+    const filename=file.name.replace(/\.[^.]*$/,'')+'-upscaled.'+(video?'mp4':data.type==='image/png'?'png':'jpg');
+    const add=(textContent,onclick)=>row.appendChild(node('button',{textContent,onclick}));
+    if(downloads)add('Save to phone',()=>downloads.save({filename,data}).then(()=>say('Saved to your phone.'),e=>say(e.code==='declined'?'':'Couldn’t save: '+e.message)));
+    if(col)add('Add to stash',async e=>{
+      const btn=e.target;btn.disabled=true;say('Adding…');
+      try{await addFile(data,filename,video?'video':'image');say('Saved.')}
+      catch(err){btn.disabled=false;say('Couldn’t save: '+err.message)}
+    });
+  }catch(e){out.textContent='Couldn’t upscale: '+e.message}
+  finally{$('upick').disabled=false}
+};
+
+let page=1,query='';
+async function findArt(){
+  $('fout').textContent='Searching…';$('more').hidden=true;
+  try{
+    const res=await fetch('https://furbooru.org/api/v1/json/search/images?per_page=20&page='+page+'&q='+encodeURIComponent(query)+($('key').value.trim()?'&key='+encodeURIComponent($('key').value.trim()):''));
+    if(!res.ok)throw new Error('error '+res.status);
+    const {images}=await res.json();
+    $('found').append(...images.map(result));
+    $('fout').textContent=images.length||page>1?'':'Nothing found. Check the tags.';
+    $('more').hidden=images.length<20;
+    page++;
+  }catch(e){$('fout').textContent='Couldn’t reach Furbooru from this page ('+e.message+'). Use the Furbooru button below.'}
+}
+function result(im){
+  const src=im.representations.thumb,fig=node('figure',{});
+  const a=node('a',{href:'https://furbooru.org/images/'+im.id,target:'_blank',rel:'noopener'});
+  a.onclick=e=>{
+    e.preventDefault();
+    const full=im.representations.large||im.view_url;
+    $('bigbox').replaceChildren(/\.(webm|mp4)$/i.test(full)?node('video',{src:full,controls:true,autoplay:true,loop:true,playsInline:true}):node('img',{src:full,alt:'Furbooru '+im.id}));
+    $('big').showModal();
+  };
+  a.append(src.endsWith('.webm')?node('video',{src,muted:true,loop:true,autoplay:true,playsInline:true}):node('img',{src,loading:'lazy',alt:'Furbooru '+im.id}));
+  const btn=node('button',{className:'main',textContent:'Save'});
+  btn.onclick=()=>grab(im,btn);
+  fig.append(a,btn);
+  return fig;
+}
+async function grab(im,btn){
+  btn.disabled=true;btn.textContent='Saving…';
+  const kind=im.mime_type.startsWith('video')?'video':'image',name='furbooru-'+im.id+'.'+im.format;
+  try{
+    try{
+      const res=await fetch(im.view_url);
+      if(!res.ok)throw new Error();
+      await addFile(await res.blob(),name,kind);
+    }catch{
+      await col.add({kind,remote:im.view_url,name,created:Date.now(),acct:cur});
+    }
+    btn.textContent='Saved';
+  }catch(e){btn.disabled=false;btn.textContent='Save';say('Couldn’t save: '+e.message)}
+}
+$('ff').onsubmit=e=>{
+  e.preventDefault();
+  const tags=$('fq').value.trim();
+  query=[tags&&'('+tags+')',$('safe').checked?'safe':'-young, -cub'].filter(Boolean).join(', ');
+  page=1;$('found').textContent='';findArt();
+};
+$('more').onclick=findArt;
+$('close').onclick=()=>$('big').close();
+$('big').onclose=()=>$('bigbox').replaceChildren();
+try{$('key').value=localStorage.fbKey||''}catch{}
+$('key').onchange=()=>{try{localStorage.fbKey=$('key').value.trim()}catch{}};
+$('safe').onchange=e=>{
+  if(!e.target.checked&&!confirm('Show adult content? Continue only if you are 18 or older.'))e.target.checked=true;
+  $('found').textContent='';$('more').hidden=true;
+};
+
+document.querySelector('nav').onclick=e=>{
+  const f=e.target.dataset.f;
+  if(!f)return;
+  const tabs=[...document.querySelectorAll('nav button')],from=tabs.findIndex(b=>b.dataset.f===list.dataset.show),to=tabs.indexOf(e.target);
+  if(from!==to)$('pane').animate([{transform:'translateX('+(to>from?100:-100)+'%)',opacity:.2},{transform:'none',opacity:1}],{duration:280,easing:'ease-out'});
+  list.dataset.show=f;
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',b===e.target));
+  empty();
+};
+
+(async()=>{
+  const use=n=>window.claude?claude.use(n):null;
+  const [db,as,user,dl]=await Promise.all([use('db'),use('assets'),use('user'),use('downloads')]);
+  const me=user&&await user.id();
+  if(!db||!me)return say('Saving isn’t available in this view. Open the app’s link while signed in to Claude.');
+  assets=as;downloads=dl;
+  col=db.collection('data/users/'+me);
+  ['url','note','save'].forEach(i=>$(i).disabled=false);
+  $('pick').disabled=false;
+  const slow=setTimeout(()=>say('Still trying to reach your saved items…'),10000);
+  col.orderBy('created','desc').limit(1000).onSnapshot(s=>{
+    if(!s.metadata.fromCache&&!ready){
+      clearTimeout(slow);ready=true;if(!s.docs.length)$('tools').open=true;
+      say('');
+    }
+    render(s.docs);
+  },e=>{clearTimeout(slow);say('Couldn’t load your items: '+e.message)});
+})();
+</script>
+</body>
+</html>
