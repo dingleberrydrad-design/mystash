@@ -74,6 +74,11 @@ details details input,details details select{background:var(--card)}
 #found video{aspect-ratio:1;object-fit:cover}
 #found button,#more{width:100%}
 #safe{width:auto;margin-right:8px}
+#big{width:100%;height:100%;max-width:100%;max-height:100%;margin:0;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);border:0;background:#000}
+#big[open]{display:flex;flex-direction:column}
+#bigbox{flex:1;min-height:0;display:flex}
+#bigbox img,#bigbox video{width:100%;height:100%;aspect-ratio:auto;object-fit:contain}
+#close{margin:8px;background:#fff;color:#000}
 </style>
 </head>
 <body>
@@ -127,6 +132,7 @@ details details input,details details select{background:var(--card)}
 <form id='ff'>
 <input id='fq' placeholder='Tags, like fox, forest' aria-label='Search tags or words'>
 <label><input type='checkbox' id='safe' checked>Safe results only</label>
+<input id='key' type='password' placeholder='Your Furbooru API key (for explicit)' aria-label='Furbooru API key' autocomplete='off'>
 <button class='main'>Search Furbooru here</button>
 </form>
 <p id='fout' role='status'></p>
@@ -145,6 +151,7 @@ details details input,details details select{background:var(--card)}
 </div>
 </main>
 <svg width='0' height='0' style='position:absolute' aria-hidden='true'><filter id='sharp' color-interpolation-filters='sRGB'><feConvolveMatrix order='3' preserveAlpha='true' kernelMatrix='0 -.35 0 -.35 2.4 -.35 0 -.35 0'/></filter></svg>
+<dialog id='big'><div id='bigbox'></div><button id='close'>Close</button></dialog>
 <nav>
 <button data-f="all" aria-pressed="true">All</button>
 <button data-f="link" aria-pressed="false">Links</button>
@@ -391,7 +398,7 @@ $('zfile').onchange=async()=>{
 let x0=null,y0;
 addEventListener('touchstart',e=>{
   const {clientX:x,clientY:y}=e.touches[0],v=e.target.closest('video');
-  x0=e.target.closest('#tools,input,select,nav,#accts')||(v&&y>v.getBoundingClientRect().bottom-60)?null:x;y0=y;
+  x0=e.target.closest('dialog,#tools,input,select,nav,#accts')||(v&&y>v.getBoundingClientRect().bottom-60)?null:x;y0=y;
 },{passive:true});
 const drag=x=>$('pane').style.transform=x?'translateX('+x+'px)':'';
 addEventListener('touchmove',e=>{
@@ -506,7 +513,7 @@ let page=1,query='';
 async function findArt(){
   $('fout').textContent='Searching…';$('more').hidden=true;
   try{
-    const res=await fetch('https://furbooru.org/api/v1/json/search/images?per_page=20&page='+page+'&q='+encodeURIComponent(query));
+    const res=await fetch('https://furbooru.org/api/v1/json/search/images?per_page=20&page='+page+'&q='+encodeURIComponent(query)+($('key').value.trim()?'&key='+encodeURIComponent($('key').value.trim()):''));
     if(!res.ok)throw new Error('error '+res.status);
     const {images}=await res.json();
     $('found').append(...images.map(result));
@@ -518,6 +525,12 @@ async function findArt(){
 function result(im){
   const src=im.representations.thumb,fig=node('figure',{});
   const a=node('a',{href:'https://furbooru.org/images/'+im.id,target:'_blank',rel:'noopener'});
+  a.onclick=e=>{
+    e.preventDefault();
+    const full=im.representations.large||im.view_url;
+    $('bigbox').replaceChildren(/\.(webm|mp4)$/i.test(full)?node('video',{src:full,controls:true,autoplay:true,loop:true,playsInline:true}):node('img',{src:full,alt:'Furbooru '+im.id}));
+    $('big').showModal();
+  };
   a.append(src.endsWith('.webm')?node('video',{src,muted:true,loop:true,autoplay:true,playsInline:true}):node('img',{src,loading:'lazy',alt:'Furbooru '+im.id}));
   const btn=node('button',{className:'main',textContent:'Save'});
   btn.onclick=()=>grab(im,btn);
@@ -540,10 +553,19 @@ async function grab(im,btn){
 }
 $('ff').onsubmit=e=>{
   e.preventDefault();
-  query=[$('fq').value.trim(),$('safe').checked&&'safe'].filter(Boolean).join(', ')||'*';
+  const tags=$('fq').value.trim();
+  query=[tags&&'('+tags+')',$('safe').checked?'safe':'-young, -cub'].filter(Boolean).join(', ');
   page=1;$('found').textContent='';findArt();
 };
 $('more').onclick=findArt;
+$('close').onclick=()=>$('big').close();
+$('big').onclose=()=>$('bigbox').replaceChildren();
+try{$('key').value=localStorage.fbKey||''}catch{}
+$('key').onchange=()=>{try{localStorage.fbKey=$('key').value.trim()}catch{}};
+$('safe').onchange=e=>{
+  if(!e.target.checked&&!confirm('Show adult content? Continue only if you are 18 or older.'))e.target.checked=true;
+  $('found').textContent='';$('more').hidden=true;
+};
 
 document.querySelector('nav').onclick=e=>{
   const f=e.target.dataset.f;
