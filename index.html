@@ -86,6 +86,15 @@ details details input,details details select{background:var(--card)}
 @keyframes fadein{from{opacity:0}}
 @keyframes zoomin{from{transform:scale(.6);opacity:0}}
 #bsave,#bload{width:100%;margin-bottom:8px}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin:6px 6px 0}
+.tags:empty{display:none}
+.tags button{padding:4px 10px;font-size:.85rem;background:var(--bg);color:var(--ink)}
+#list[data-show="fav"] article:not(.fav){display:none}
+nav button{padding-left:4px;padding-right:4px}
+#lock{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;padding:24px}
+#lock[hidden]{display:none}
+#lock form{width:100%;max-width:260px}
+#locknow,#lockoff{width:100%;margin-top:8px}
 </style>
 </head>
 <body>
@@ -136,6 +145,15 @@ details details input,details details select{background:var(--card)}
 <p id='bout' role='status'></p>
 </details>
 <details>
+<summary>App lock</summary>
+<p>Asks for a PIN to open the app. It doesn’t encrypt your files.</p>
+<form id='pf'><input id='newpin' type='password' inputmode='numeric' placeholder='New PIN (4+ digits)' aria-label='New PIN' autocomplete='new-password'>
+<input id='newpin2' type='password' inputmode='numeric' placeholder='Repeat PIN' aria-label='Repeat PIN' autocomplete='new-password'><button class='main'>Set PIN</button></form>
+<button class='main' id='locknow'>Lock now</button>
+<button class='main' id='lockoff'>Turn lock off</button>
+<p id='pout' role='status'></p>
+</details>
+<details>
 <summary>Accounts and color</summary>
 <form id='af'><input id='aname' placeholder='New account name' aria-label='New account name' maxlength='30'><button class='main'>Create account</button></form>
 <canvas id='wheel' width='220' height='220' aria-label='Color wheel'></canvas>
@@ -167,11 +185,15 @@ details details input,details details select{background:var(--card)}
 </main>
 <svg width='0' height='0' style='position:absolute' aria-hidden='true'><filter id='sharp' color-interpolation-filters='sRGB'><feConvolveMatrix order='3' preserveAlpha='true' kernelMatrix='0 -.35 0 -.35 2.4 -.35 0 -.35 0'/></filter></svg>
 <dialog id='big'><div id='bigbox'></div><button id='close'>Close</button></dialog>
+<div id='lock' hidden><h2>My Stash is locked</h2>
+<form id='lf'><input id='pin' type='password' inputmode='numeric' placeholder='PIN' aria-label='PIN' autocomplete='off'><button class='main'>Unlock</button></form>
+<p id='lmsg' role='status'></p></div>
 <nav>
 <button data-f="all" aria-pressed="true">All</button>
 <button data-f="link" aria-pressed="false">Links</button>
 <button data-f="image" aria-pressed="false">Photos</button>
 <button data-f="video" aria-pressed="false">Videos</button>
+<button data-f="fav" aria-pressed="false" aria-label="Favorites">★</button>
 </nav>
 <script>
 // Keeps everything in this browser, so the app runs on any web host.
@@ -292,7 +314,7 @@ $('big').ontouchend=e=>{
 function empty(){
   const f=list.dataset.show;
   $('empty').hidden=!ready||[...list.children].some(e=>!e.hidden&&(f==='all'||e.classList.contains(f)));
-  $('empty').textContent=$('q').value?'Nothing matches that search.':{all:'Nothing saved yet. Open “Add and tools” to start.',link:'No links yet. In X, tap Share, then Copy link.',image:'No photos yet. Tap “Add photos or videos”.',video:'No videos yet. Tap “Add photos or videos”.'}[f];
+  $('empty').textContent=$('q').value?'Nothing matches that search.':{fav:'No favorites yet. Tap ☆ Favorite on an item.',all:'Nothing saved yet. Open “Add and tools” to start.',link:'No links yet. In X, tap Share, then Copy link.',image:'No photos yet. Tap “Add photos or videos”.',video:'No videos yet. Tap “Add photos or videos”.'}[f];
 }
 
 function find(){
@@ -362,14 +384,28 @@ function card(id,d){
     el.append(img);show(img);
   }
   if(d.kind!=='link'&&downloads)btn('Save to phone',()=>saveFile(d));
+  const tagbox=node('p',{className:'tags'});
+  const meta=()=>{
+    el.classList.toggle('fav',!!d.fav);
+    star.textContent=d.fav?'★ Favorited':'☆ Favorite';
+    el.dataset.s=[who,d.url,d.note,d.name,...(d.tags||[])].join(' ').toLowerCase();
+    tagbox.replaceChildren(...(d.tags||[]).map(t=>node('button',{textContent:'#'+t,onclick:()=>{$('q').value=t;find()}})));
+  };
+  const change=async()=>{meta();try{await col.doc(id).set(d)}catch(e){say('Couldn’t save that: '+e.message)}};
+  const star=btn('',()=>{d.fav=!d.fav;change()});
+  btn('Tags',()=>{
+    const t=prompt('Tags, separated by commas',(d.tags||[]).join(', '));
+    if(t===null)return;
+    d.tags=[...new Set(t.split(',').map(x=>x.trim().toLowerCase()).filter(Boolean))];
+    change();
+  });
   const del=btn('Delete',null,'del');
-  el.dataset.s=[who,d.url,d.note,d.name].join(' ').toLowerCase();
-  del.onclick=async()=>{
+    del.onclick=async()=>{
     if(del.textContent==='Delete'){del.textContent='Tap again to delete';setTimeout(()=>del.textContent='Delete',3000);return}
     try{await col.doc(id).delete();if(d.asset&&assets)await assets.delete(d.asset);if(d.local)await store('readwrite',o=>o.delete(d.local));say('Deleted.')}
     catch(e){say('Couldn’t delete: '+e.message)}
   };
-  el.append(row);
+  el.append(tagbox,row);meta();
   return el;
 }
 
@@ -470,7 +506,7 @@ $('zfile').onchange=async()=>{
 let x0=null,y0;
 addEventListener('touchstart',e=>{
   const {clientX:x,clientY:y}=e.touches[0],v=e.target.closest('video');
-  x0=e.target.closest('dialog,#tools,input,select,nav,#accts')||(v&&y>v.getBoundingClientRect().bottom-60)?null:x;y0=y;
+  x0=e.target.closest('#lock,dialog,#tools,input,select,nav,#accts')||(v&&y>v.getBoundingClientRect().bottom-60)?null:x;y0=y;
 },{passive:true});
 const drag=x=>$('pane').style.transform=x?'translateX('+x+'px)':'';
 addEventListener('touchmove',e=>{
@@ -682,6 +718,40 @@ $('bfile').onchange=async()=>{
     location.reload();
   }catch(e){out.textContent='Couldn’t restore: '+e.message}
 };
+
+const sha=async t=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t))),b=>b.toString(16).padStart(2,'0')).join('');
+const pinData=()=>{try{return JSON.parse(localStorage.lock||'null')}catch{return null}};
+const shut=on=>{$('lock').hidden=!on;for(const q of ['main','nav'])document.querySelector(q).inert=on};
+function lockApp(){
+  if(!pinData())return;
+  $('big').close();
+  for(const v of document.querySelectorAll('video'))v.pause();
+  $('pin').value='';$('lmsg').textContent='';
+  shut(true);
+}
+$('lf').onsubmit=async e=>{
+  e.preventDefault();
+  const p=pinData();
+  if(p&&await sha(p.salt+$('pin').value)!==p.hash){$('lmsg').textContent='Wrong PIN.';$('pin').value='';return}
+  shut(false);
+};
+$('pf').onsubmit=async e=>{
+  e.preventDefault();
+  const v=$('newpin').value,out=$('pout');
+  if(!/^\d{4,}$/.test(v))return out.textContent='Use at least 4 digits.';
+  if(v!==$('newpin2').value)return out.textContent='The two PINs don’t match.';
+  const salt=crypto.randomUUID();
+  localStorage.lock=JSON.stringify({salt,hash:await sha(salt+v)});
+  $('pf').reset();out.textContent='PIN set.';
+};
+$('locknow').onclick=()=>pinData()?lockApp():$('pout').textContent='Set a PIN first.';
+$('lockoff').onclick=()=>{localStorage.removeItem('lock');$('pout').textContent='Lock is off.'};
+let left=0;
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)left=Date.now();
+  else if(left&&Date.now()-left>60000)lockApp();
+});
+lockApp();
 
 document.querySelector('nav').onclick=e=>{
   const f=e.target.dataset.f;
