@@ -161,13 +161,12 @@ nav button{padding-left:4px;padding-right:4px}
 <input id='hex' maxlength='7' placeholder='#4436d9' aria-label='Color code'>
 </details>
 <details>
-<summary>Search Furbooru, e926 and Reddit</summary>
+<summary>Search Furbooru, Reddit and Fur Affinity</summary>
 <form id='ff'>
-<select id='site' aria-label='Site to search'><option value='furbooru'>Furbooru</option><option value='e926'>e926 (safe only)</option></select>
 <input id='fq' placeholder='Tags, like fox, forest' aria-label='Search tags or words'>
 <label><input type='checkbox' id='safe' checked>Safe results only</label>
 <input id='key' type='password' placeholder='Your Furbooru API key (for explicit)' aria-label='Furbooru API key' autocomplete='off'>
-<button class='main'>Search here</button>
+<button class='main'>Search Furbooru here</button>
 </form>
 <p id='fout' role='status'></p>
 <div id='found'></div>
@@ -175,7 +174,7 @@ nav button{padding-left:4px;padding-right:4px}
 <p>Or open the search on the site:</p>
 <a id='rgo' class='go' target='_blank' rel='noopener' href='https://www.reddit.com/search/'>Reddit</a>
 <a id='fgo' class='go' target='_blank' rel='noopener' href='https://furbooru.org/search?q=safe'>Furbooru</a>
-<a id='ego' class='go' target='_blank' rel='noopener' href='https://e926.net/posts'>e926</a>
+<a id='ago' class='go' target='_blank' rel='noopener' href='https://www.furaffinity.net/search/'>Fur Affinity</a>
 </details>
 </details>
 <p id="msg" role="status">Loading your stash…</p>
@@ -368,7 +367,8 @@ function card(id,d){
     try{const u=new URL(url),h=u.pathname.split('/')[1];who=/(^|\.)(x|twitter)\.com$/i.test(u.hostname)&&h&&h!=='i'?'@'+h:u.hostname}catch{}
     const sub=url.match(/^https:\/\/(?:[a-z]+\.)?reddit\.com\/(r\/\w+)/i);if(sub)who=sub[1];
     const fb=url.match(/^https:\/\/(?:www\.)?furbooru\.org\/(?:images\/)?(\d+)/i);if(fb)who='Furbooru #'+fb[1];
-    const es=url.match(/^https:\/\/(?:www\.)?e926\.net\/posts\/(\d+)/i);if(es)who='e926 #'+es[1];
+    const fa=url.match(/^https:\/\/(?:www\.)?furaffinity\.net\/(view|full|user|gallery)\/([\w~.-]+)/i);
+    if(fa)who='Fur Affinity '+(/^(view|full)$/i.test(fa[1])?'#':'· ')+fa[2];
     const a=node('a',{target:'_blank',rel:'noopener'});
     if(url.startsWith('https://'))a.href=url;
     a.append(node('strong',{textContent:who}),node('span',{textContent:d.note||url}));
@@ -568,7 +568,7 @@ $('hex').onchange=()=>{
   if(!/^#[0-9a-f]{6}$/i.test(v))return say('Type a color code like #ff8800.');
   showColor(v);setColor(v);saveColor();
 };
-$('fq').oninput=()=>{const q=encodeURIComponent($('fq').value.trim());$('rgo').href='https://www.reddit.com/search/?q='+q;$('fgo').href='https://furbooru.org/search?q='+(q||'safe');$('ego').href='https://e926.net/posts?tags='+encodeURIComponent($('fq').value.replace(/,/g,' '))};
+$('fq').oninput=()=>{const q=encodeURIComponent($('fq').value.trim());$('rgo').href='https://www.reddit.com/search/?q='+q;$('fgo').href='https://furbooru.org/search?q='+(q||'safe');$('ago').href='https://www.furaffinity.net/search/?q='+q};
 
 $('upick').onclick=()=>$('ufile').click();
 $('ufile').onchange=async()=>{
@@ -621,24 +621,7 @@ $('ufile').onchange=async()=>{
 };
 
 let page=1,query='';
-async function find926(){
-  $('fout').textContent='Searching…';$('more').hidden=true;
-  try{
-    const res=await fetch('https://e926.net/posts.json?limit=20&_client=MyStash%2F1.0&page='+page+'&tags='+encodeURIComponent(query));
-    if(!res.ok)throw new Error('error '+res.status);
-    const {posts}=await res.json();
-    const ok=posts.filter(p=>p.rating==='s'&&p.file.url&&p.preview.url&&/^(jpg|png|gif|webp|webm|mp4)$/.test(p.file.ext)&&!Object.values(p.tags).flat().includes('young'));
-    $('found').append(...ok.map(p=>{
-      const video=/webm|mp4/.test(p.file.ext);
-      return result({id:p.id,site:'e926',page:'https://e926.net/posts/'+p.id,format:p.file.ext,mime_type:(video?'video/':'image/')+p.file.ext,view_url:p.file.url,representations:{thumb:p.preview.url,large:video?p.file.url:p.sample.url||p.file.url}});
-    }));
-    $('fout').textContent=ok.length||page>1?'':'Nothing found. Check the tags.';
-    $('more').hidden=posts.length<20;
-    page++;
-  }catch(e){$('fout').textContent='Couldn’t reach e926 from this page ('+e.message+'). Use the e926 button below.'}
-}
 async function findArt(){
-  if($('site').value==='e926')return find926();
   $('fout').textContent='Searching…';$('more').hidden=true;
   try{
     const res=await fetch('https://furbooru.org/api/v1/json/search/images?per_page=20&page='+page+'&q='+encodeURIComponent(query)+($('key').value.trim()?'&key='+encodeURIComponent($('key').value.trim()):''));
@@ -682,13 +665,10 @@ async function grab(im,btn){
 $('ff').onsubmit=e=>{
   e.preventDefault();
   const tags=$('fq').value.trim();
-  query=$('site').value==='e926'
-    ?[...tags.split(',').map(t=>t.trim().replace(/\s+/g,'_')).filter(t=>t&&!/rating:/i.test(t)),'rating:s'].join(' ')
-    :[tags&&'('+tags+')',$('safe').checked?'safe':'-young, -cub'].filter(Boolean).join(', ');
+  query=[tags&&'('+tags+')',$('safe').checked?'safe':'-young, -cub'].filter(Boolean).join(', ');
   page=1;$('found').textContent='';findArt();
 };
 $('more').onclick=findArt;
-$('site').onchange=()=>{$('found').textContent='';$('fout').textContent='';$('more').hidden=true};
 $('close').onclick=()=>$('big').close();
 $('big').onclose=()=>{viewing=null;$('bigbox').replaceChildren()};
 try{$('key').value=localStorage.fbKey||''}catch{}
