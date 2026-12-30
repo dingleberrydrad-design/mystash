@@ -162,12 +162,14 @@ nav button{padding-left:4px;padding-right:4px}
 <input id='hex' maxlength='7' placeholder='#4436d9' aria-label='Color code'>
 </details>
 <details>
-<summary>Search Furbooru, Reddit and Fur Affinity</summary>
+<summary>Search art sites</summary>
 <form id='ff'>
+<select id='site' aria-label='Where to search'><option value='furbooru'>Furbooru (by tags)</option><option value='bluesky'>Bluesky (by artist)</option><option value='weasyl'>Weasyl (by artist)</option></select>
 <input id='fq' placeholder='Tags, like fox, forest' aria-label='Search tags or words'>
 <label><input type='checkbox' id='safe' checked>Safe results only</label>
 <input id='key' type='text' class='secret' placeholder='Your Furbooru API key (for explicit)' aria-label='Furbooru API key' autocomplete='off'>
-<button class='main'>Search Furbooru here</button>
+<input id='wkey' type='text' class='secret' placeholder='Your Weasyl API key (optional)' aria-label='Weasyl API key' autocomplete='off' hidden>
+<button class='main'>Search here</button>
 </form>
 <p id='fout' role='status'></p>
 <div id='found'></div>
@@ -368,6 +370,8 @@ function card(id,d){
     try{const u=new URL(url),h=u.pathname.split('/')[1];who=/(^|\.)(x|twitter)\.com$/i.test(u.hostname)&&h&&h!=='i'?'@'+h:u.hostname}catch{}
     const sub=url.match(/^https:\/\/(?:[a-z]+\.)?reddit\.com\/(r\/\w+)/i);if(sub)who=sub[1];
     const fb=url.match(/^https:\/\/(?:www\.)?furbooru\.org\/(?:images\/)?(\d+)/i);if(fb)who='Furbooru #'+fb[1];
+    const bw=url.match(/^https:\/\/(?:www\.)?(bsky\.app\/profile\/|weasyl\.com\/~)([\w.-]+)/i);
+    if(bw)who=(bw[1][0]==='b'?'Bluesky @':'Weasyl ')+bw[2];
     const fa=url.match(/^https:\/\/(?:www\.)?furaffinity\.net\/(view|full|user|gallery)\/([\w~.-]+)/i);
     if(fa)who='Fur Affinity '+(/^(view|full)$/i.test(fa[1])?'#':'· ')+fa[2];
     const a=node('a',{target:'_blank',rel:'noopener'});
@@ -623,7 +627,43 @@ $('ufile').onchange=async()=>{
 };
 
 let page=1,query='';
+let artist='',cursor='';
+async function findArtist(site){
+  const out=$('fout'),safe=$('safe').checked,bsky=site==='bluesky';
+  let name=bsky?artist.replace(/^@|^https:\/\/bsky\.app\/profile\/|\/.*$/g,''):artist.toLowerCase().replace(/[^a-z0-9]/g,'');
+  if(!name)return out.textContent='Type an artist’s name first.';
+  if(bsky&&!name.includes('.'))name+='.bsky.social';
+  out.textContent='Loading…';$('more').hidden=true;
+  try{
+    const k=$('wkey').value.trim();
+    const res=bsky
+      ?await fetch('https://public.api.bsky.app/xrpc/app.bsky.feed.getAuthorFeed?limit=30&filter=posts_with_media&actor='+encodeURIComponent(name)+(cursor&&'&cursor='+encodeURIComponent(cursor)))
+      :await fetch('https://www.weasyl.com/api/users/'+name+'/gallery?count=30'+(cursor&&'&nextid='+cursor),k?{headers:{'X-Weasyl-API-Key':k}}:{});
+    if(!res.ok)throw new Error('error '+res.status+', check the name');
+    const body=await res.json();
+    let items;
+    if(bsky){
+      cursor=body.cursor||'';
+      items=body.feed.filter(f=>!f.reason).flatMap(({post})=>{
+        const labels=[...(post.labels||[]),...(post.author.labels||[]),...(post.record?.labels?.values||[])].map(l=>l.val);
+        if(labels.some(l=>l==='!hide'||l==='!takedown'||(safe&&/^(porn|sexual|nudity|graphic-media|!warn)$/.test(l))))return[];
+        const id=post.uri.split('/').pop(),e=post.embed,who=post.author.handle;
+        return(e?.images||e?.media?.images||[]).map((m,i)=>({id:id+'-'+i,site:'bluesky',page:'https://bsky.app/profile/'+who+'/post/'+id,format:'jpg',mime_type:'image/jpeg',view_url:m.fullsize,representations:{thumb:m.thumb},tags:['artist:'+who.toLowerCase()]}));
+      });
+    }else{
+      cursor=body.nextid||'';
+      items=body.submissions.filter(w=>w.subtype==='visual'&&w.media.submission?.[0]&&w.media.thumbnail?.[0]&&(safe?w.rating==='general':!(w.tags||[]).some(t=>t==='young'||t==='cub'))).map(w=>{
+        const url=w.media.submission[0].url,ext=(url.split('.').pop().match(/^(png|jpe?g|gif|webp)$/i)||['jpg'])[0].toLowerCase();
+        return{id:w.submitid,site:'weasyl',page:'https://www.weasyl.com/submission/'+w.submitid,format:ext,mime_type:'image/'+ext,view_url:url,representations:{thumb:w.media.thumbnail[0].url},tags:['artist:'+w.owner_login]};
+      });
+    }
+    $('found').append(...items.map(result));markSaved();
+    out.textContent=items.length?'':cursor?'Nothing to show here. Tap Show more.':'No pictures found.';
+    $('more').hidden=!cursor;
+  }catch(e){out.textContent='Couldn’t load from '+(bsky?'Bluesky':'Weasyl')+' ('+e.message+').'}
+}
 async function findArt(){
+  if($('site').value!=='furbooru')return findArtist($('site').value);
   $('fout').textContent='Searching…';$('more').hidden=true;
   try{
     const res=await fetch('https://furbooru.org/api/v1/json/search/images?per_page=20&page='+page+'&q='+encodeURIComponent(query)+($('key').value.trim()?'&key='+encodeURIComponent($('key').value.trim()):''));
@@ -679,9 +719,19 @@ $('ff').onsubmit=e=>{
   e.preventDefault();
   const tags=$('fq').value.trim();
   query=[tags&&'('+tags+')',$('safe').checked?'safe':'-young, -cub'].filter(Boolean).join(', ');
+  artist=$('fq').value.trim();cursor='';
   page=1;$('found').textContent='';findArt();
 };
 $('more').onclick=findArt;
+$('site').onchange=()=>{
+  const v=$('site').value;
+  $('key').hidden=v!=='furbooru';$('wkey').hidden=v!=='weasyl';
+  $('fq').value='';
+  $('fq').placeholder={furbooru:'Tags, like fox, forest',bluesky:'Artist handle, like name.bsky.social',weasyl:'Artist username'}[v];
+  $('found').textContent='';$('fout').textContent='';$('more').hidden=true;
+};
+try{$('wkey').value=localStorage.wKey||''}catch{}
+$('wkey').onchange=()=>{try{localStorage.wKey=$('wkey').value.trim()}catch{}};
 $('close').onclick=()=>$('big').close();
 $('big').onclose=()=>{viewing=null;$('bigbox').replaceChildren()};
 try{$('key').value=localStorage.fbKey||''}catch{}
