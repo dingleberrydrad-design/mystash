@@ -95,6 +95,7 @@ nav button{padding-left:4px;padding-right:4px}
 #lock[hidden]{display:none}
 #lock form{width:100%;max-width:260px}
 #locknow,#lockoff{width:100%;margin-top:8px}
+.secret{-webkit-text-security:disc}
 </style>
 </head>
 <body>
@@ -147,8 +148,8 @@ nav button{padding-left:4px;padding-right:4px}
 <details>
 <summary>App lock</summary>
 <p>Asks for a PIN to open the app. It doesn’t encrypt your files.</p>
-<form id='pf'><input id='newpin' type='password' inputmode='numeric' placeholder='New PIN (4+ digits)' aria-label='New PIN' autocomplete='new-password'>
-<input id='newpin2' type='password' inputmode='numeric' placeholder='Repeat PIN' aria-label='Repeat PIN' autocomplete='new-password'><button class='main'>Set PIN</button></form>
+<form id='pf'><input id='newpin' type='text' class='secret' inputmode='numeric' placeholder='New PIN (4+ digits)' aria-label='New PIN' autocomplete='off'>
+<input id='newpin2' type='text' class='secret' inputmode='numeric' placeholder='Repeat PIN' aria-label='Repeat PIN' autocomplete='off'><button class='main'>Set PIN</button></form>
 <button class='main' id='locknow'>Lock now</button>
 <button class='main' id='lockoff'>Turn lock off</button>
 <p id='pout' role='status'></p>
@@ -165,7 +166,7 @@ nav button{padding-left:4px;padding-right:4px}
 <form id='ff'>
 <input id='fq' placeholder='Tags, like fox, forest' aria-label='Search tags or words'>
 <label><input type='checkbox' id='safe' checked>Safe results only</label>
-<input id='key' type='password' placeholder='Your Furbooru API key (for explicit)' aria-label='Furbooru API key' autocomplete='off'>
+<input id='key' type='text' class='secret' placeholder='Your Furbooru API key (for explicit)' aria-label='Furbooru API key' autocomplete='off'>
 <button class='main'>Search Furbooru here</button>
 </form>
 <p id='fout' role='status'></p>
@@ -187,7 +188,7 @@ nav button{padding-left:4px;padding-right:4px}
 <svg width='0' height='0' style='position:absolute' aria-hidden='true'><filter id='sharp' color-interpolation-filters='sRGB'><feConvolveMatrix order='3' preserveAlpha='true' kernelMatrix='0 -.35 0 -.35 2.4 -.35 0 -.35 0'/></filter></svg>
 <dialog id='big'><div id='bigbox'></div><button id='close'>Close</button></dialog>
 <div id='lock' hidden><h2>My Stash is locked</h2>
-<form id='lf'><input id='pin' type='password' inputmode='numeric' placeholder='PIN' aria-label='PIN' autocomplete='off'><button class='main'>Unlock</button></form>
+<form id='lf'><input id='pin' type='text' class='secret' inputmode='numeric' placeholder='PIN' aria-label='PIN' autocomplete='off'><button class='main'>Unlock</button></form>
 <p id='lmsg' role='status'></p></div>
 <nav>
 <button data-f="all" aria-pressed="true">All</button>
@@ -257,8 +258,8 @@ function paint(c){
 
 function swap(id){acct=id;try{localStorage.acct=id}catch{}render(all)}
 
-async function addFile(f,name,kind){
-  const d={kind,name,created:Date.now(),acct:cur};
+async function addFile(f,name,kind,extra){
+  const d={kind,name,created:Date.now(),acct:cur,...extra};
   if(kind==='video')d.thumb=await thumb(f);
   if(f.size>32*1048576||!assets){
     d.local=crypto.randomUUID();
@@ -429,6 +430,7 @@ function render(snap){
   });
   $('count').textContent=docs.length?docs.length+' saved':'Your links, photos and videos';
   find();
+  markSaved();
 }
 
 $('f').onsubmit=async e=>{
@@ -628,6 +630,7 @@ async function findArt(){
     if(!res.ok)throw new Error('error '+res.status);
     const {images}=await res.json();
     $('found').append(...images.map(result));
+    markSaved();
     $('fout').textContent=images.length||page>1?'':'Nothing found. Check the tags.';
     $('more').hidden=images.length<20;
     page++;
@@ -645,8 +648,18 @@ function result(im){
   a.append(src.endsWith('.webm')?node('video',{src,muted:true,loop:true,autoplay:true,playsInline:true}):node('img',{src,loading:'lazy',alt:(im.site||'Furbooru')+' '+im.id}));
   const btn=node('button',{className:'main',textContent:'Save'});
   btn.onclick=()=>grab(im,btn);
-  fig.append(a,btn);
+  btn.dataset.n=(im.site||'furbooru')+'-'+im.id+'.'+im.format;
+  const by=artists(im).map(t=>t.slice(7)).join(', ');
+  fig.append(a,node('p',{className:'res',textContent:by?'by '+by:'Artist not tagged'}),btn);
   return fig;
+}
+const artists=im=>(im.tags||[]).filter(t=>t.startsWith('artist:'));
+function markSaved(){
+  const have=new Set(all.map(x=>x.data()).filter(d=>(d.acct||'main')===cur).map(d=>d.name));
+  for(const b of $('found').querySelectorAll('button[data-n]')){
+    const yes=have.has(b.dataset.n);
+    b.disabled=yes;b.textContent=yes?'✓ Saved':'Save';
+  }
 }
 async function grab(im,btn){
   btn.disabled=true;btn.textContent='Saving…';
@@ -655,11 +668,11 @@ async function grab(im,btn){
     try{
       const res=await fetch(im.view_url);
       if(!res.ok)throw new Error();
-      await addFile(await res.blob(),name,kind);
+      await addFile(await res.blob(),name,kind,{tags:artists(im)});
     }catch{
-      await col.add({kind,remote:im.view_url,name,created:Date.now(),acct:cur});
+      await col.add({kind,remote:im.view_url,tags:artists(im),name,created:Date.now(),acct:cur});
     }
-    btn.textContent='Saved';
+    btn.textContent='✓ Saved';
   }catch(e){btn.disabled=false;btn.textContent='Save';say('Couldn’t save: '+e.message)}
 }
 $('ff').onsubmit=e=>{
