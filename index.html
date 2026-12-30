@@ -164,7 +164,7 @@ nav button{padding-left:4px;padding-right:4px}
 <details>
 <summary>Search art sites</summary>
 <form id='ff'>
-<select id='site' aria-label='Where to search'><option value='furbooru'>Furbooru (by tags)</option><option value='bluesky'>Bluesky (by artist)</option><option value='weasyl'>Weasyl (by artist)</option></select>
+<select id='site' aria-label='Where to search'><option value='furbooru'>Furbooru (by tags)</option><option value='furbooru-artist'>Furbooru (by artist)</option><option value='bluesky'>Bluesky (by artist)</option><option value='weasyl'>Weasyl (by artist)</option></select>
 <input id='fq' placeholder='Tags, like fox, forest' aria-label='Search tags or words'>
 <label><input type='checkbox' id='safe' checked>Safe results only</label>
 <input id='key' type='text' class='secret' placeholder='Your Furbooru API key (for explicit)' aria-label='Furbooru API key' autocomplete='off'>
@@ -663,7 +663,7 @@ async function findArtist(site){
   }catch(e){out.textContent='Couldn’t load from '+(bsky?'Bluesky':'Weasyl')+' ('+e.message+').'}
 }
 async function findArt(){
-  if($('site').value!=='furbooru')return findArtist($('site').value);
+  if(!$('site').value.startsWith('furbooru'))return findArtist($('site').value);
   $('fout').textContent='Searching…';$('more').hidden=true;
   try{
     const res=await fetch('https://furbooru.org/api/v1/json/search/images?per_page=20&page='+page+'&q='+encodeURIComponent(query)+($('key').value.trim()?'&key='+encodeURIComponent($('key').value.trim()):''));
@@ -690,7 +690,10 @@ function result(im){
   btn.onclick=()=>grab(im,btn);
   btn.dataset.n=(im.site||'furbooru')+'-'+im.id+'.'+im.format;
   const by=artists(im).map(t=>t.slice(7)).join(', ');
-  fig.append(a,node('p',{className:'res',textContent:by?'by '+by:'Artist not tagged'}),btn);
+  const first=!im.site&&artists(im)[0];
+  const line=node(first?'button':'p',{className:'res',textContent:by?'by '+by:'Artist not tagged'});
+  if(first)line.onclick=()=>{$('site').value='furbooru-artist';$('site').onchange();$('fq').value=first.slice(7);$('ff').requestSubmit()};
+  fig.append(a,line,btn);
   return fig;
 }
 const artists=im=>(im.tags||[]).filter(t=>t.startsWith('artist:'));
@@ -717,7 +720,12 @@ async function grab(im,btn){
 }
 $('ff').onsubmit=e=>{
   e.preventDefault();
-  const tags=$('fq').value.trim();
+  let tags=$('fq').value.trim();
+  if($('site').value==='furbooru-artist'){
+    const name=tags.toLowerCase().replace(/^artist:/,'').replace(/"/g,'');
+    if(!name)return $('fout').textContent='Type an artist’s name first.';
+    tags=/[,()]/.test(name)?'"artist:'+name+'"':'artist:'+name;
+  }
   query=[tags&&'('+tags+')',$('safe').checked?'safe':'-young, -cub'].filter(Boolean).join(', ');
   artist=$('fq').value.trim();cursor='';
   page=1;$('found').textContent='';findArt();
@@ -725,9 +733,9 @@ $('ff').onsubmit=e=>{
 $('more').onclick=findArt;
 $('site').onchange=()=>{
   const v=$('site').value;
-  $('key').hidden=v!=='furbooru';$('wkey').hidden=v!=='weasyl';
+  $('key').hidden=!v.startsWith('furbooru');$('wkey').hidden=v!=='weasyl';
   $('fq').value='';
-  $('fq').placeholder={furbooru:'Tags, like fox, forest',bluesky:'Artist handle, like name.bsky.social',weasyl:'Artist username'}[v];
+  $('fq').placeholder={furbooru:'Tags, like fox, forest','furbooru-artist':'Artist name on Furbooru',bluesky:'Artist handle, like name.bsky.social',weasyl:'Artist username'}[v];
   $('found').textContent='';$('fout').textContent='';$('more').hidden=true;
 };
 try{$('wkey').value=localStorage.wKey||''}catch{}
